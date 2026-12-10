@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "winpack"
+version = "0.1.0"
+description = "Zero-VM pure-Python .msix (AppxBlockMap), OLE/CFB .msi + MSCF CAB, and PE Authenticode digest/signature tool"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "DeadFromInside"}]
+keywords = ["msi", "msix", "cab", "cfb", "authenticode", "windows-installer", "cross-compile"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Build Tools",
+]
+dependencies = []
+
+[project.scripts]
+winpack = "winpack.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["winpack*"]
