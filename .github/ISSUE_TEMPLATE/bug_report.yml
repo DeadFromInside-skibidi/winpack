@@ -1,0 +1,19 @@
+name: Bug Report
+description: Report an .msi, .msix, .cab, CFB, or Authenticode issue
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: env
+    attributes:
+      label: Host OS & Python version
+      placeholder: "Ubuntu 24.04, Python 3.12, winpack 0.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Command & Error Output
+      render: text
+    validations:
+      required: true
