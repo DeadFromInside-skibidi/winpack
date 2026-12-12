@@ -51,10 +51,12 @@ flowchart LR
 |---|---|
 | `winpack/cab.py` | Microsoft Cabinet (`MSCF`) encoder/decoder with `MSZIP` (`CK` raw deflate) blocks & 32-bit `CFDATA` checksums |
 | `winpack/cfb.py` | MS-CFB OLE Compound File Binary v3 writer/reader (`D0CF11E0A1B11AE1`, 512B FAT sectors, DIFAT, MiniFAT <4 KiB streams, balanced UTF-16LE directory BST) |
-| `winpack/msi.py` | Relational Windows Installer serializer (`_StringPool`, `_StringData`, `_Tables`, `_SummaryInformation`, `Directory`, `Feature`, `Component`, `File`, `Media`) embedding `MSCF` CAB |
-| `winpack/msix.py` | `.msix` Open Packaging Conventions archiver & verifier with 64 KiB block SHA-256 `AppxBlockMap.xml` |
-| `winpack/authenticode.py` | Spec-exact PE Authenticode SHA-256 digest calculator & `WIN_CERTIFICATE` reader/attacher |
-| `winpack/__main__.py` | CLI entrypoint (`msix`, `msi`, `cab`, `auth-digest`, `verify`) |
+| `winpack/msi.py` | Relational Windows Installer serializer (`_StringPool`, `_StringData`, `_Tables`, `_Columns`, `_SummaryInformation`, nested `Directory`, `Feature`, `Component`, `File`, `Media`) embedding `MSCF` CAB |
+| `winpack/msix.py` | `.msix` Open Packaging Conventions archiver & verifier with per-64-KiB `Z_SYNC_FLUSH` deflate blocks matching `AppxBlockMap.xml` + auto `StoreLogo.png` |
+| `winpack/authenticode.py` | Spec-exact PE Authenticode SHA-256/SHA-1 digest calculator & `WIN_CERTIFICATE` inspector/attacher/extractor/stripper |
+| `winpack/inspector.py` | Unified `.msix`, `.msi`, `.cab`, and PE inspection helper |
+| `winpack/gui.py` | Desktop Tkinter (`ttk`) GUI multitool (`winpack gui` / `winpack-gui`) |
+| `winpack/__main__.py` | CLI entrypoint (`msix`, `msi`, `cab`, `auth-digest`, `inspect`, `verify`, `gui`) |
 
 ---
 
@@ -82,8 +84,11 @@ winpack verify dist\MyApp.msix
 winpack msi dist\MyApp -o dist\MyApp.msi --name "MyApp" --manufacturer "MyOrg"
 winpack verify dist\MyApp.msi
 
-# 3. Compute exact PE Authenticode SHA-256 digest
+# 3. Compute exact PE Authenticode SHA-256 digest (or strip/attach PKCS#7 DER signature)
 winpack auth-digest dist\MyApp\MyApp.exe
+
+# 4. Launch the optional desktop GUI multitool
+winpack gui
 ```
 
 <details>
@@ -104,11 +109,12 @@ MSI OK: tables=['Component', 'Directory', 'Feature', 'FeatureComponents', 'File'
 
 | Command | Options | Purpose |
 |---|---|---|
-| `winpack msix <source>` | `-o <out.msix>` *(req)*, `--id` *(req)*, `--publisher`, `--version`, `--arch`, `--exec` *(req)* | Build `.msix` ZIP with `AppxManifest.xml` & 64 KiB SHA-256 `AppxBlockMap.xml` |
-| `winpack msi <source>` | `-o <out.msi>` *(req)*, `--name` *(req)*, `--manufacturer`, `--version`, `--arch` | Build OLE/CFB `.msi` database embedding compressed `MSCF` cabinet |
-| `winpack cab <source>` | `-o <out.cab>` *(req)* | Build standalone Microsoft `MSCF` cabinet archive (`MSZIP`) |
-| `winpack auth-digest <pe>` | — | Print PE Authenticode SHA-256 digest & inspect `WIN_CERTIFICATE` |
-| `winpack verify <file>` | — | Verify `.msix` block hashes, `.msi` CFB/table/CAB integrity, or `.cab` checksums |
+| `winpack msix <source>` | `-o <out.msix>` *(req)*, `--id` *(req)*, `--publisher`, `--display-name`, `--version`, `--arch`, `--exec` *(req)*, `--logo` | Build `.msix` ZIP with `AppxManifest.xml`, auto `StoreLogo.png` & sync-flushed `AppxBlockMap.xml` |
+| `winpack msi <source>` | `-o <out.msi>` *(req)*, `--name` *(req)*, `--manufacturer`, `--version`, `--arch`, `--install-dir` | Build OLE/CFB `.msi` database embedding compressed `MSCF` cabinet |
+| `winpack cab <source>` | `-o <out.cab>` *(req)*, `--no-compress` | Build standalone Microsoft `MSCF` cabinet archive (`MSZIP` or `NONE`) |
+| `winpack auth-digest <pe>` | `--strip`, `--extract-cert`, `--attach-cert`, `-o <out>`, `--json` | Compute PE Authenticode SHA-256/SHA-1 digest & inspect/strip/attach `WIN_CERTIFICATE` |
+| `winpack inspect / verify <file>` | `--json` | Inspect entries/properties or verify `.msix` block hashes, `.msi` CFB/table/CAB integrity, or `.cab` checksums |
+| `winpack gui` | — | Launch the Windows/macOS/Linux Tkinter GUI multitool |
 
 ---
 

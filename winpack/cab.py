@@ -36,8 +36,8 @@ def build_cab(files: List[Tuple[str, bytes]], compress: bool = True) -> bytes:
     folder_off = 0
     for name, data in files:
         nb = name.encode("utf-8") + b"\x00"
-        # u32 cbFile, u32 uoffFolderStart, u16 iFolder, u16 date, u16 time, u16 attribs
-        cffiles.extend(struct.pack("<IIHHHH", len(data), folder_off, 0, 0x5421, 0x0000, 0x20))
+        attribs = 0x20 | (0x80 if not name.isascii() else 0x00)
+        cffiles.extend(struct.pack("<IIHHHH", len(data), folder_off, 0, 0x5421, 0x0000, attribs))
         cffiles.extend(nb)
         folder_off += len(data)
         stream.extend(data)
@@ -64,7 +64,6 @@ def build_cab(files: List[Tuple[str, bytes]], compress: bool = True) -> bytes:
     coff_data = coff_files + len(cffiles)
     total_size = coff_data + sum(len(d) for d in cfdatas)
 
-    # CFHEADER: 36 bytes
     cfheader = struct.pack(
         "<4sIIIIIBBHHHHH",
         CAB_MAGIC, 0, total_size, 0, coff_files, 0, 3, 1, 1, len(files), 0, 1234, 0,
@@ -75,6 +74,7 @@ def build_cab(files: List[Tuple[str, bytes]], compress: bool = True) -> bytes:
 
 
 def parse_cab(data: bytes) -> Dict[str, bytes]:
+    """Parse and checksum-verify an ``MSCF`` cabinet archive."""
     if len(data) < 44 or data[:4] != CAB_MAGIC:
         raise ValueError("Invalid Cabinet header (missing MSCF)")
     _sig, _r1, cb_cab, _r2, coff_files, _r3, vmin, vmaj, cfold, cfiles, _flags, _sid, _icab = struct.unpack_from(
@@ -85,13 +85,19 @@ def parse_cab(data: bytes) -> Dict[str, bytes]:
     if cb_cab > len(data):
         raise ValueError("Truncated CAB archive")
     coff_data, ndata, comp_type = struct.unpack_from("<IHH", data, 36)
+    if coff_data > len(data) or coff_files > coff_data:
+        raise ValueError("Invalid CAB folder/file offsets")
 
     pos = coff_files
     file_specs: List[Tuple[str, int, int]] = []
     for _ in range(cfiles):
+        if pos + 16 > len(data):
+            raise ValueError("Truncated CAB CFFILE entry")
         cb_f, off_f, _ifold, _dt, _tm, _att = struct.unpack_from("<IIHHHH", data, pos)
         pos += 16
         end = data.find(b"\x00", pos)
+        if end == -1:
+            raise ValueError("Unterminated CAB filename")
         name = data[pos:end].decode("utf-8", "replace")
         pos = end + 1
         file_specs.append((name, off_f, cb_f))
@@ -99,7 +105,11 @@ def parse_cab(data: bytes) -> Dict[str, bytes]:
     dp = coff_data
     raw_out = bytearray()
     for _ in range(ndata):
+        if dp + 8 > len(data):
+            raise ValueError("Truncated CAB CFDATA header")
         csum, cb_data, cb_uncomp = struct.unpack_from("<IHH", data, dp)
+        if dp + 8 + cb_data > len(data):
+            raise ValueError("Truncated CAB CFDATA payload")
         payload = data[dp + 8: dp + 8 + cb_data]
         hdr_tail = data[dp + 4: dp + 8]
         if _cab_csum(payload, _cab_csum(hdr_tail, 0)) != csum:

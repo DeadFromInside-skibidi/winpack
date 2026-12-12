@@ -57,7 +57,6 @@ def _dir_entry(
 
 def build_cfb(streams: Dict[str, bytes], root_clsid: bytes = b"\x00" * 16) -> bytes:
     """Create a valid OLE Compound File Binary v3 containing *streams*."""
-    # Separate regular (>=4096B) vs mini (<4096B) streams; allocate all non-empty streams cleanly
     sorted_names = sorted(streams.keys(), key=_cfb_name_key)
 
     fat: List[int] = []
@@ -75,7 +74,6 @@ def build_cfb(streams: Dict[str, bytes], root_clsid: bytes = b"\x00" * 16) -> by
             fat.append((sec_id + 1) if i + 1 < n else ENDOFCHAIN)
         return start, len(payload)
 
-    # Mini stream container + MiniFAT for small streams (< 4096 B)
     mini_buf = bytearray()
     mini_fat: List[int] = []
     stream_locs: Dict[str, Tuple[int, int]] = {}
@@ -104,7 +102,6 @@ def build_cfb(streams: Dict[str, bytes], root_clsid: bytes = b"\x00" * 16) -> by
     else:
         minifat_start, minifat_sec_cnt = ENDOFCHAIN, 0
 
-    # Directory entries: balanced BST over sorted_names!
     dir_entries: List[bytes] = [b""] * (1 + len(sorted_names))
 
     def build_bst(lo: int, hi: int, black: int) -> int:
@@ -125,8 +122,6 @@ def build_cfb(streams: Dict[str, bytes], root_clsid: bytes = b"\x00" * 16) -> by
         dir_entries.append(_dir_entry("", 0))
     dir_start, _ = alloc_sectors(b"".join(dir_entries))
 
-    # Allocate FAT sectors themselves inside `sectors` & mark as FATSECT
-    # Up to 109 FAT sectors fit directly in CFB header DIFAT
     fat_sec_count = max(1, (len(fat) + 127) // 128)
     while True:
         need = (len(fat) + fat_sec_count + 127) // 128
@@ -160,6 +155,7 @@ def build_cfb(streams: Dict[str, bytes], root_clsid: bytes = b"\x00" * 16) -> by
 
 
 def parse_cfb(data: bytes) -> Dict[str, object]:
+    """Parse and verify an OLE Compound File Binary v3 container."""
     if len(data) < 1024 or data[:8] != CFB_MAGIC:
         raise ValueError("Invalid CFB header")
     hdr = struct.unpack_from("<8s16sHHHHH6sIIIIIIIII109I", data, 0)
@@ -168,6 +164,8 @@ def parse_cfb(data: bytes) -> Dict[str, object]:
 
     def get_sec(sid: int) -> bytes:
         off = 512 + sid * SECTOR_SIZE
+        if off < 512 or off + SECTOR_SIZE > len(data):
+            raise ValueError(f"CFB sector {sid} out of bounds")
         return data[off: off + SECTOR_SIZE]
 
     fat: List[int] = []
@@ -195,6 +193,8 @@ def parse_cfb(data: bytes) -> Dict[str, object]:
     root_clsid = b""
     for i in range(0, len(dir_raw), 128):
         chunk = dir_raw[i: i + 128]
+        if len(chunk) < 128:
+            raise ValueError("Truncated CFB directory entry")
         nb, otype, _col, _l, _r, _ch, clsid, _sf, _ct, _mt, ssec, sz = struct.unpack_from("<HBBIII16sIQQIQ", chunk, 64)
         if otype == 0:
             continue

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "winpack"
-version = "0.1.0"
+version = "0.2.0"
 description = "Zero-VM pure-Python .msix (AppxBlockMap), OLE/CFB .msi + MSCF CAB, and PE Authenticode digest/signature tool"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -28,6 +28,7 @@ dependencies = []
 
 [project.scripts]
 winpack = "winpack.__main__:main"
+winpack-gui = "winpack.gui:launch_gui"
 
 [tool.setuptools.packages.find]
 include = ["winpack*"]

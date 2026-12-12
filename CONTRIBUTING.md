@@ -19,5 +19,7 @@ python -m unittest discover -s tests -v
 | `winpack/cfb.py` | MS-CFB OLE Structured Storage v3 container writer/reader |
 | `winpack/msi.py` | Relational MSI table stream serializer & embedded cabinet packager |
 | `winpack/msix.py` | Open Packaging `.msix` builder & 64 KiB SHA-256 `AppxBlockMap` verifier |
-| `winpack/authenticode.py` | PE Authenticode SHA-256 digest & `WIN_CERTIFICATE` helper |
+| `winpack/authenticode.py` | PE Authenticode SHA-256/SHA-1 digest & `WIN_CERTIFICATE` helper |
+| `winpack/inspector.py` | Unified `.msix`/`.msi`/`.cab`/PE inspection helper |
+| `winpack/gui.py` | Desktop Tkinter GUI multitool (`winpack gui`) |
 | `winpack/__main__.py` | `winpack` CLI entrypoint |
